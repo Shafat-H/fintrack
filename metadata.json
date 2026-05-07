@@ -1,0 +1,5 @@
+{
+  "name": "FinTrack",
+  "description": "A comprehensive personal finance manager for tracking expenses, income, and borrow/lend records.",
+  "requestFramePermissions": []
+}

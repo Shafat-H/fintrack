@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A record of income or expense",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who owns this transaction" },
+        "type": { "type": "string", "enum": ["income", "expense"], "description": "Whether this is income or an expense" },
+        "amount": { "type": "number", "description": "The monetary value of the transaction" },
+        "category": { "type": "string", "description": "The category of the transaction (e.g., Food, Transport)" },
+        "date": { "type": "string", "format": "date-time", "description": "The date and time of the transaction" },
+        "notes": { "type": "string", "description": "Optional notes for the transaction" }
+      },
+      "required": ["userId", "type", "amount", "category", "date"]
+    },
+    "BorrowLend": {
+      "title": "BorrowLend",
+      "description": "A record of money borrowed or lent",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who owns this record" },
+        "personName": { "type": "string", "description": "The name of the person involved" },
+        "amount": { "type": "number", "description": "The amount of money" },
+        "date": { "type": "string", "format": "date-time", "description": "The date of the transaction" },
+        "type": { "type": "string", "enum": ["borrow", "lend"], "description": "Whether the user borrowed or lent money" },
+        "status": { "type": "string", "enum": ["pending", "paid"], "description": "The status of the debt" },
+        "notes": { "type": "string", "description": "Optional notes" }
+      },
+      "required": ["userId", "personName", "amount", "date", "type", "status"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "email"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "A custom category for transactions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who owns this category" },
+        "name": { "type": "string", "description": "The name of the category" },
+        "type": { "type": "string", "enum": ["income", "expense"], "description": "Whether this category is for income or expense" }
+      },
+      "required": ["userId", "name", "type"]
+    },
+    "Saving": {
+      "title": "Saving",
+      "description": "A record of deposit or withdrawal from savings",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who owns this saving record" },
+        "type": { "type": "string", "enum": ["deposit", "withdraw"], "description": "Whether this is a deposit or withdrawal" },
+        "amount": { "type": "number", "description": "The monetary value" },
+        "date": { "type": "string", "format": "date-time", "description": "The date and time of the record" },
+        "notes": { "type": "string", "description": "Optional notes" }
+      },
+      "required": ["userId", "type", "amount", "date"]
+    }
+  },
+  "firestore": {
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Collection of user transactions"
+    },
+    "/borrowLend/{recordId}": {
+      "schema": "BorrowLend",
+      "description": "Collection of borrow and lend records"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profiles"
+    },
+    "/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "Collection of custom transaction categories"
+    },
+    "/savings/{savingId}": {
+      "schema": "Saving",
+      "description": "Collection of saving records (deposits and withdrawals)"
+    }
+  }
+}

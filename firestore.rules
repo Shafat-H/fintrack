@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (UID)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional)
+    //   - role: string (optional, enum: ['user', 'admin'])
+    //
+    // Collection: transactions
+    // Document ID: transactionId
+    // Fields:
+    //   - userId: string (required, immutable)
+    //   - type: string (required, enum: ['income', 'expense'])
+    //   - amount: number (required, positive)
+    //   - category: string (required, max 50 chars)
+    //   - date: timestamp (required)
+    //   - notes: string (optional, max 500 chars)
+    //
+    // Collection: borrowLend
+    // Document ID: recordId
+    // Fields:
+    //   - userId: string (required, immutable)
+    //   - personName: string (required, max 100 chars)
+    //   - amount: number (required, positive)
+    //   - date: timestamp (required)
+    //   - type: string (required, enum: ['borrow', 'lend'])
+    //   - status: string (required, enum: ['pending', 'paid'])
+    //   - notes: string (optional, max 500 chars)
+    //
+    // Collection: categories
+    // Document ID: categoryId
+    // Fields:
+    //   - userId: string (required, immutable)
+    //   - name: string (required, max 50 chars)
+    //   - type: string (required, enum: ['income', 'expense'])
+    //
+    // Collection: savings
+    // Document ID: savingId
+    // Fields:
+    //   - userId: string (required, immutable)
+    //   - type: string (required, enum: ['deposit', 'withdraw'])
+    //   - amount: number (required, positive)
+    //   - date: timestamp (required)
+    //   - notes: string (optional, max 500 chars)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             (!('role' in data) || data.role == 'user'); // Users can't make themselves admins
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['userId', 'type', 'amount', 'category', 'date']) &&
+             data.userId == request.auth.uid &&
+             data.type in ['income', 'expense'] &&
+             data.amount is number && data.amount > 0 &&
+             data.category is string && data.category.size() <= 50 &&
+             data.date is timestamp &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidBorrowLend(data) {
+      return data.keys().hasAll(['userId', 'personName', 'amount', 'date', 'type', 'status']) &&
+             data.userId == request.auth.uid &&
+             data.personName is string && data.personName.size() <= 100 &&
+             data.amount is number && data.amount > 0 &&
+             data.date is timestamp &&
+             data.type in ['borrow', 'lend'] &&
+             data.status in ['pending', 'paid'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['userId', 'name', 'type']) &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() <= 50 &&
+             data.type in ['income', 'expense'];
+    }
+
+    function isValidSaving(data) {
+      return data.keys().hasAll(['userId', 'type', 'amount', 'date']) &&
+             data.userId == request.auth.uid &&
+             data.type in ['deposit', 'withdraw'] &&
+             data.amount is number && data.amount > 0 &&
+             data.date is timestamp &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+             (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+              (request.auth.token.email == "shafathossain1107@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.role == resource.data.role; // Prevent self-promotion
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidTransaction(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /borrowLend/{recordId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidBorrowLend(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidBorrowLend(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidCategory(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidCategory(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /savings/{savingId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidSaving(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidSaving(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId;
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+  }
+}
